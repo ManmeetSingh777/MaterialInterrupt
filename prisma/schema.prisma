@@ -1,0 +1,125 @@
+// prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Document {
+  id                   String                 @id @default(cuid())
+  title                String
+  originalName         String
+  filePath             String                 // Path to the actual PDF file
+  createdAt            DateTime               @default(now())
+  
+  // Catalog-specific fields for deep processing
+  status               String                 @default("UPLOADED") // UPLOADED | TEXT_EXTRACTED | CHAPTERS_APPROVED | CHAPTERS_ALIGNED | SUMMARIZED | CHAPTER_ANALYZED | CONCEPTS_INDEXED | BOOK_ANALYZED | AUDIO_GENERATED | READY_FOR_QA | PUBLISHED
+  bookSummary          String?                @db.Text // Book-level summary
+  bookAnalysis         Json?                  // { core_promise, best_fit_reader, prerequisites, does_not_solve, main_playbooks[] }
+  conceptIndex         Json?                  // { "concept": ["ch1", "ch2"] }
+  
+  // Front/Back Matter (display only, no deep processing)
+  frontMatter          Json?                  // [{ title: "Foreword", pages: "13-15" }]
+  backMatter           Json?                  // [{ title: "About the Author", pages: "241-242" }]
+  
+  paragraphs           Paragraph[]
+  chapters             Chapter[]
+  chapterAudioSegments ChapterAudioSegment[]
+  processingLogs       ProcessingLog[]
+  
+  @@index([status])
+}
+
+model Paragraph {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  paraIndex  Int
+  text       String   @db.Text
+  chapterId  String?
+
+  @@index([documentId, paraIndex])
+}
+
+model Chapter {
+  id             String                @id @default(cuid())
+  documentId     String
+  document       Document              @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  title          String
+  index          Int
+  startParaIndex Int
+  endParaIndex   Int
+  
+  // Multi-tier summaries
+  shortSummary   String?               @db.Text // 2-3 sentences
+  summary        String?               @db.Text // 1 paragraph (medium)
+  longSummary    String?               @db.Text // 3-4 paragraphs
+  
+  // Deep analysis (THE KEY FEATURE)
+  analysisJson   Json?                 // { insights[], actions[], philosophy, constraints[] }
+  
+  // Concepts for retrieval
+  concepts       Json?                 // Array of key concepts
+  
+  segments       ChapterAudioSegment[]
+
+  @@index([documentId, index])
+}
+
+model ChapterAudioSegment {
+  id        String   @id @default(cuid())
+  documentId String
+  document  Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chapterId String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  segmentIndex Int
+  audioUrl  String
+  text      String   @db.Text
+  createdAt DateTime @default(now())
+  
+  // Sentence-level highlighting: contains start/end times for each sentence
+  sentenceTimings SentenceTiming[]
+
+  @@unique([documentId, chapterId, segmentIndex])
+  @@index([documentId, chapterId])
+}
+
+model SentenceTiming {
+  id        String   @id @default(cuid())
+  segmentId String
+  segment   ChapterAudioSegment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+  text      String   @db.Text
+  startTime Float // in seconds
+  endTime   Float // in seconds
+  sentenceIndex Int    // index within the segment
+  
+  createdAt DateTime @default(now())
+  
+  @@index([segmentId])
+}
+
+// ========================================
+// PROCESSING LOG (Track ingestion costs & time)
+// ========================================
+
+model ProcessingLog {
+  id          String    @id @default(cuid())
+  documentId  String
+  document    Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  step        Int       // 1-10
+  stepName    String    // "Extract Text", "Detect Chapters", etc
+  status      String    // IN_PROGRESS, COMPLETED, FAILED
+  cost        Float?    // Dollar cost
+  duration    Int?      // Seconds
+  message     String?   @db.Text // Error message or notes
+  metadata    Json?     // Additional data
+  createdAt   DateTime  @default(now())
+  
+  @@index([documentId])
+  @@index([step])
+  @@index([status])
+  @@index([createdAt])
+}

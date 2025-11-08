@@ -1,0 +1,74 @@
+# Cursor Rules for Voice PDF Reader Project
+
+## Tech Stack (Fixed)
+- Next.js 15 (App Router) with TypeScript
+- PostgreSQL with Prisma ORM
+- OpenAI API (gpt-4o-mini, whisper-1, tts-1)
+- @ricky0123/vad-web for voice activity detection
+- Tailwind CSS for styling
+
+## Code Style
+- Use TypeScript strict mode
+- Prefer async/await over promises
+- Use functional components and hooks in React
+- Keep components focused and single-purpose
+- Use meaningful variable names
+
+## API Routes
+- Always validate input parameters
+- Return proper HTTP status codes
+- Handle errors gracefully with try-catch
+- Log errors to console for debugging
+
+## Frontend
+- Use 'use client' directive for client components
+- Manage state with useState and useRef
+- Use useCallback for event handlers
+- Implement proper error boundaries
+- Show loading states for async operations
+
+## Database
+- Always use Prisma for database operations
+- Use transactions for multi-step operations
+- Add proper indexes for performance
+- Include cascading deletes where appropriate
+
+## Audio Processing
+- Generate segments on-demand (not during ingestion)
+- Cache generated segments in database
+- Cut at word boundaries (last space before configurable max chars)
+- Support both OpenAI TTS and ElevenLabs (configurable via env)
+- Automatically use ElevenLabs if API key and voice ID are set
+- Never hardcode model names - always read from env with fallbacks
+
+## Voice Interruption
+- VAD must detect 400ms continuous speech before interrupting
+- Always pause audio immediately on interrupt
+- Resume from SAME segment (not next) after answer
+- Handle microphone permissions gracefully
+
+## Chapter Detection (Exact Order)
+1. Lines matching "chapter N" or "chap. N" (case-insensitive)
+2. Numbered headings "N. ..." under 80 chars
+3. ALL CAPS lines 3-60 chars
+4. Fallback: single "Document" chapter
+
+## File Organization
+- Keep lib utilities pure and testable
+- Separate concerns (retrieval, ingestion, audio)
+- Use absolute imports with @ prefix
+- Group related functionality in directories
+- Auto-create required directories (uploads, audio) if they don't exist
+
+## Configuration
+- All runtime config via environment variables
+- Always provide sensible defaults with fallbacks
+- Never hardcode API keys, model names, or file paths
+- Support multiple providers (OpenAI + ElevenLabs for TTS)
+
+## Error Handling
+- Never expose internal errors to user
+- Log detailed errors on server
+- Show user-friendly error messages
+- Implement retry logic for transient failures
+
