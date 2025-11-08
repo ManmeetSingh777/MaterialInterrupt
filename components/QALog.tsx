@@ -32,7 +32,7 @@ export default function QALog({ items, onTextQuestion, isProcessing }: QALogProp
   };
 
   return (
-    <div className="w-80 bg-gray-50 dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 h-screen flex flex-col overflow-hidden">
+    <div className="w-80 bg-gray-50 dark:bg-gray-900 border-l border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 80px)' }}>
       {/* Header */}
       <div className="p-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 flex-shrink-0">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
@@ -44,7 +44,7 @@ export default function QALog({ items, onTextQuestion, isProcessing }: QALogProp
       </div>
       
       {/* Messages area - flexible, scrollable */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0 pb-48">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-0">
         {items.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Your questions will appear here

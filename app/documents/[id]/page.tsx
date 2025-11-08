@@ -200,7 +200,10 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
 
     // Capture current playing state BEFORE any state changes
     const wasPlaying = audioRef.current && !audioRef.current.paused;
-    shouldAutoPlayRef.current = wasPlaying; // Store in ref to avoid re-triggering
+    // Only update shouldAutoPlayRef if it's not already set to true (e.g., from handleAudioEnded)
+    if (!shouldAutoPlayRef.current) {
+      shouldAutoPlayRef.current = wasPlaying; // Store in ref to avoid re-triggering
+    }
     
     setCurrentSegmentIndex(0);
     setNextSegment(null); // No more segments!
@@ -385,6 +388,8 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
       
       if (nextChapter) {
         console.log(`🎵 Auto-playing next chapter: ${nextChapter.title}`);
+        // SET FLAG to auto-play the next chapter
+        shouldAutoPlayRef.current = true;
         setCurrentChapter(nextChapter);
         // The useEffect will automatically load and play the new chapter
       } else {
@@ -492,7 +497,19 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
     }
     
     // Add to QA log (only for actual questions, not commands)
-    setQALog((prev) => [...prev, { question, answer, timestamp: Date.now() }]);
+    // If question already exists (streaming updates), update it; otherwise add new
+    setQALog((prev) => {
+      const existingIndex = prev.findIndex(item => item.question === question);
+      if (existingIndex >= 0) {
+        // Update existing entry with new answer
+        const updated = [...prev];
+        updated[existingIndex] = { question, answer, timestamp: updated[existingIndex].timestamp };
+        return updated;
+      } else {
+        // Add new entry
+        return [...prev, { question, answer, timestamp: Date.now() }];
+      }
+    });
     setLastAnswerAudio(audioUrl);
 
     // TEXT-ONLY MODE: If no audio URL, just show text (TTS loading in background)

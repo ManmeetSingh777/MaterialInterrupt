@@ -17,6 +17,7 @@ export async function streamingQA(params: {
   voiceId: string;
   onTextUpdate: (text: string) => void;
   onFirstAudio: () => void;
+  onSentenceComplete?: (fullAnswerSoFar: string) => void;
 }): Promise<string> {
   const {
     documentId,
@@ -27,6 +28,7 @@ export async function streamingQA(params: {
     voiceId,
     onTextUpdate,
     onFirstAudio,
+    onSentenceComplete,
   } = params;
 
   console.log('🚀 Starting TRUE STREAMING Q&A pipeline...');
@@ -76,6 +78,12 @@ export async function streamingQA(params: {
         // Send final sentence to TTS
         if (sentenceBuffer.trim()) {
           console.log(`📝 Final sentence: "${sentenceBuffer}"`);
+          
+          // Update UI with final answer before TTS
+          if (onSentenceComplete) {
+            onSentenceComplete(fullAnswer);
+          }
+          
           await cartesiaClient.streamText(sentenceBuffer, !hasPlayedFirstAudio ? () => {
             hasPlayedFirstAudio = true;
             const firstAudioTime = Date.now() - pipelineStart;
@@ -110,6 +118,11 @@ export async function streamingQA(params: {
               if (token.match(/[.!?]\s*$/) && sentenceBuffer.trim().length > 20) {
                 const sentence = sentenceBuffer.trim();
                 console.log(`📝 Complete sentence (${sentence.split(/\s+/).length} words)`);
+                
+                // Update UI with answer so far (before waiting for TTS)
+                if (onSentenceComplete) {
+                  onSentenceComplete(fullAnswer);
+                }
                 
                 // Stream to TTS with TRUE STREAMING (plays as chunks arrive!)
                 // AWAIT each sentence so they play sequentially!

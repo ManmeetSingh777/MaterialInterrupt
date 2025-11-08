@@ -218,13 +218,28 @@ export function useVoiceInterrupt({
       const questionLower = question.toLowerCase().trim().replace(/[.,!?;]+$/, '');
       const questionWords = questionLower.split(/\s+/);
       
-      // Check for PAUSE commands first
+      // Check for PAUSE commands first (but not if it's a long question with "?")
       const pauseKeywords = ['pause', 'stop', 'wait', 'hold', 'hold on'];
-      if (pauseKeywords.some(keyword => questionLower.includes(keyword))) {
-        console.log('⏸️ Pause command detected:', question);
+      const matchedPauseKeyword = pauseKeywords.find(keyword => questionLower.includes(keyword));
+      
+      // Only treat as pause if:
+      // 1. It matches a pause keyword AND
+      // 2. It's either short (<=5 words) OR doesn't have a question mark
+      const isShortPhrase = questionWords.length <= 5;
+      const hasQuestionMark = question.includes('?');
+      
+      if (matchedPauseKeyword && (isShortPhrase || !hasQuestionMark)) {
+        console.log(`⏸️ Pause command detected: "${question}"`);
+        console.log(`   Matched keyword: "${matchedPauseKeyword}"`);
+        console.log(`   Length: ${questionWords.length} words, Has '?': ${hasQuestionMark}`);
         onStateChange('READY');
         onAnswerReady('PAUSE_COMMAND', 'Paused', question);
         return;
+      }
+      
+      // If it matched a pause keyword but is a real question, ignore the keyword
+      if (matchedPauseKeyword) {
+        console.log(`⚠️ Pause keyword "${matchedPauseKeyword}" found in question, but treating as real question (${questionWords.length} words, has '?': ${hasQuestionMark})`);
       }
       
       // Check for CONTINUE commands (only specific phrases to avoid false positives)
@@ -314,6 +329,11 @@ export function useVoiceInterrupt({
           // We'll update with partial answer, then update with full answer when complete
           onAnswerReady('', '...', question);
         },
+        onSentenceComplete: (fullAnswerSoFar) => {
+          // ✨ UPDATE CHATBOX WITH ACTUAL TEXT AS EACH SENTENCE COMPLETES!
+          console.log(`💬 Updating UI with ${fullAnswerSoFar.split(/\s+/).length} words...`);
+          onAnswerReady('', fullAnswerSoFar, question);
+        },
       });
 
       const totalTime = Date.now() - sttStart;
@@ -322,8 +342,8 @@ export function useVoiceInterrupt({
       console.log(`   First audio: ${firstAudioTime}ms`);
       console.log(`   Answer: "${answer.substring(0, 100)}..."`);
 
-      // NOW update UI with FINAL answer (replaces "...")
-      onAnswerReady('', answer, question);
+      // No need to update UI again - onSentenceComplete already did it!
+      // Just store in history
 
       // 4. Store in global history for next question
       if (typeof window !== 'undefined') {
